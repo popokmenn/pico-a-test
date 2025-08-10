@@ -5,19 +5,37 @@ import type { Message } from '@/lib/types';
 import { UserAvatar } from './user-avatar';
 import { AiAvatar } from './ai-avatar';
 import { PlaceCard } from './place-card';
-import { Loader2 } from 'lucide-react';
-import { Card, CardContent } from '../ui/card';
+import { TypingIndicator } from './typing-indicator';
+import { LocationBubble } from './location-bubble';
 
 interface ChatMessageProps {
   message: Message;
+  showAvatar?: boolean;
+  locationInfo?: {
+    lat: number;
+    lng: number;
+    address: string;
+    loading: boolean;
+  };
+  onLocationRefresh?: () => void;
+  onLocationClose?: () => void;
+  isLocationRefreshing?: boolean;
 }
 
-export function ChatMessage({ message }: ChatMessageProps) {
+export function ChatMessage({ 
+  message, 
+  showAvatar = true, 
+  locationInfo,
+  onLocationRefresh,
+  onLocationClose,
+  isLocationRefreshing = false
+}: ChatMessageProps) {
   const isUser = message.role === 'user';
 
   return (
     <div className={cn('flex items-start gap-4', isUser && 'justify-end')}>
-      {!isUser && <AiAvatar />}
+      {!isUser && showAvatar && <AiAvatar />}
+      {!isUser && !showAvatar && <div className="w-10" />} {/* Spacer untuk menjaga alignment */}
       <div className={cn('flex flex-col gap-2 max-w-[85%]', isUser ? 'items-end' : 'items-start')}>
         {Array.isArray(message.content) ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -26,14 +44,16 @@ export function ChatMessage({ message }: ChatMessageProps) {
             ))}
           </div>
         ) : message.content === 'thinking' ? (
-          <Card className="bg-card/80">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin" />
-                <span>Thinking...</span>
-              </div>
-            </CardContent>
-          </Card>
+          <TypingIndicator />
+        ) : message.content === 'searching with your location...' ? (
+          <TypingIndicator message="Mencari tempat di sekitar Anda..." />
+        ) : message.location && locationInfo ? (
+          <LocationBubble
+            locationInfo={locationInfo}
+            onRefresh={onLocationRefresh!}
+            onClose={onLocationClose!}
+            isRefreshing={isLocationRefreshing}
+          />
         ) : (
           <div
             className={cn(
@@ -47,7 +67,8 @@ export function ChatMessage({ message }: ChatMessageProps) {
           </div>
         )}
       </div>
-      {isUser && <UserAvatar />}
+      {isUser && showAvatar && <UserAvatar />}
+      {isUser && !showAvatar && <div className="w-10" />} {/* Spacer untuk menjaga alignment */}
     </div>
   );
 }

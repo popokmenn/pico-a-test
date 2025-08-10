@@ -2,6 +2,7 @@
 
 import { understandUserIntent } from '@/ai/flows/understand-user-intent';
 import { generateChatMessage } from '@/ai/flows/generate-chat-message';
+import { handleOutOfContext } from '@/ai/flows/handle-out-of-context';
 import type { Place } from '@/lib/types';
 import { z } from 'zod';
 
@@ -28,6 +29,55 @@ export async function handleUserQuery(prevState: any, formData: FormData) {
     }
 
     const { query, lat, lng } = validatedFields.data;
+
+    // First, check if this is actually a place search query
+    const contextAnalysis = await handleOutOfContext({ query });
+    
+    if (!contextAnalysis.isPlaceSearch) {
+      // User is asking for something outside of place search
+      let response = contextAnalysis.naturalResponse;
+      
+      // Only suggest places if the AI determined it would be helpful
+      if (contextAnalysis.shouldSuggestPlaces && contextAnalysis.suggestedPlaceType && lat && lng && lat !== 'null' && lng !== 'null') {
+        try {
+          const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+          if (apiKey) {
+            const searchUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=5000&type=${encodeURIComponent(contextAnalysis.suggestedPlaceType)}&key=${apiKey}`;
+            const searchResponse = await fetch(searchUrl);
+            
+            if (searchResponse.ok) {
+              const searchData = await searchResponse.json();
+              if (searchData.status === 'OK' && searchData.results && searchData.results.length > 0) {
+                const suggestedPlaces: Place[] = searchData.results.slice(0, 3).map((p: any) => ({
+                  id: p.place_id,
+                  name: p.name,
+                  address: p.vicinity || p.formatted_address,
+                  rating: p.rating,
+                  isOpen: p.opening_hours?.open_now,
+                  location: p.geometry.location,
+                  photoReference: p.photos?.[0]?.photo_reference,
+                }));
+                
+                return {
+                  text: response,
+                  places: suggestedPlaces,
+                  chatMessage: "Mungkin ini bisa membantu:",
+                  isOutOfContext: true
+                };
+              }
+            }
+          }
+        } catch (error) {
+          console.error('Error fetching suggested places:', error);
+        }
+      }
+      
+      // Just return the response without places
+      return { 
+        text: response,
+        isOutOfContext: true 
+      };
+    }
 
     const intent = await understandUserIntent({ query });
 

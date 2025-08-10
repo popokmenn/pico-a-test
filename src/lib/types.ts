@@ -16,4 +16,5 @@ export type Message = {
   role: 'user' | 'assistant';
   content: string | Place[];
   createdAt: Date;
+  location?: boolean;
 };
