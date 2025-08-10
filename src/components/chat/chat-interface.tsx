@@ -5,6 +5,7 @@ import type { Message } from '@/lib/types';
 import { handleUserQuery } from '@/app/actions';
 import { ChatInput } from './chat-input';
 import { ChatMessage } from './chat-message';
+import { LocationDisplay } from './location-display';
 import { useToast } from '@/hooks/use-toast';
 
 const initialMessages: Message[] = [
@@ -23,13 +24,24 @@ export function ChatInterface() {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const [lastUserQuery, setLastUserQuery] = useState('');
+  const [showLocationDisplay, setShowLocationDisplay] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | null>(null);
 
+  // Auto scroll to bottom when messages change or location display changes
   useEffect(() => {
     if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+      const scrollArea = scrollAreaRef.current;
+      // Use setTimeout to ensure DOM has updated
+      setTimeout(() => {
+        scrollArea.scrollTo({
+          top: scrollArea.scrollHeight,
+          behavior: 'smooth'
+        });
+      }, 100);
     }
-  }, [messages]);
+  }, [messages, showLocationDisplay]);
 
+  console.log('state', state);
   useEffect(() => {
     if (state) {
       setMessages(prev => prev.filter(m => m.id !== 'loading'));
@@ -41,9 +53,11 @@ export function ChatInterface() {
           description: state.error,
         });
       } else if (state.requestLocation) {
+        setShowLocationDisplay(true);
         navigator.geolocation.getCurrentPosition(
           (position) => {
             const { latitude, longitude } = position.coords;
+            setCurrentLocation({ lat: latitude, lng: longitude });
             const formData = new FormData();
             formData.append('query', lastUserQuery);
             formData.append('lat', String(latitude));
@@ -69,15 +83,27 @@ export function ChatInterface() {
         );
 
       } else if (state.places) {
-        setMessages(prev => [
-          ...prev,
-          {
+        const newMessages: Message[] = [];
+        
+        // Add chat message first if available
+        if (state.chatMessage) {
+          newMessages.push({
             id: String(Date.now()),
-            role: 'assistant',
-            content: state.places,
+            role: 'assistant' as const,
+            content: state.chatMessage,
             createdAt: new Date(),
-          },
-        ]);
+          });
+        }
+        
+        // Then add places
+        newMessages.push({
+          id: String(Date.now() + 1),
+          role: 'assistant' as const,
+          content: state.places,
+          createdAt: new Date(),
+        });
+
+        setMessages(prev => [...prev, ...newMessages]);
       } else if (state.text) {
          setMessages(prev => [
           ...prev,
@@ -92,11 +118,46 @@ export function ChatInterface() {
     }
   }, [state, toast, lastUserQuery, formAction]);
 
+  const handleLocationUpdate = (lat: number, lng: number) => {
+    setCurrentLocation({ lat, lng });
+    // If there's a pending query that needs location, rerun it
+    if (lastUserQuery) {
+      const formData = new FormData();
+      formData.append('query', lastUserQuery);
+      formData.append('lat', String(lat));
+      formData.append('lng', String(lng));
+      
+      // Add loading message
+      setMessages(prev => [
+        ...prev.filter(m => m.id !== 'loading'),
+        {
+          id: 'loading',
+          role: 'assistant',
+          content: 'searching with your location...',
+          createdAt: new Date(),
+        },
+      ]);
+      
+      formAction(formData);
+    }
+  };
+
+  const handleCloseLocation = () => {
+    setShowLocationDisplay(false);
+    setCurrentLocation(null);
+  };
+
   const onFormSubmit = (formData: FormData) => {
     const query = formData.get('query') as string;
     if (!query.trim()) return;
 
     setLastUserQuery(query);
+
+    // Add current location to form data if available
+    if (currentLocation) {
+      formData.append('lat', String(currentLocation.lat));
+      formData.append('lng', String(currentLocation.lng));
+    }
 
     setMessages(prev => [
       ...prev,
@@ -118,8 +179,14 @@ export function ChatInterface() {
   };
 
   return (
-    <div className="flex h-full flex-col items-center">
+    <div className="flex h-full flex-col items-center overflow-auto">
       <div className="w-full max-w-4xl flex-1 flex flex-col p-4 md:p-6">
+        {showLocationDisplay && (
+          <LocationDisplay 
+            onLocationUpdate={handleLocationUpdate}
+            onClose={handleCloseLocation}
+          />
+        )}
         <div ref={scrollAreaRef} className="flex-1 overflow-y-auto space-y-6 pr-4">
           {messages.map((message) => (
             <ChatMessage key={message.id} message={message} />

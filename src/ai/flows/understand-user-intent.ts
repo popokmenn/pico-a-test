@@ -20,7 +20,20 @@ const UnderstandUserIntentOutputSchema = z.object({
 export type UnderstandUserIntentOutput = z.infer<typeof UnderstandUserIntentOutputSchema>;
 
 export async function understandUserIntent(input: UnderstandUserIntentInput): Promise<UnderstandUserIntentOutput> {
-  return understandUserIntentFlow(input);
+  try {
+    console.log('Understanding user intent for query:', input.query);
+    const result = await understandUserIntentFlow(input);
+    console.log('Intent understanding result:', result);
+    return result;
+  } catch (error) {
+    console.error('Error in understandUserIntent:', error);
+    // Fallback to basic parsing if AI fails
+    return {
+      placeType: input.query.toLowerCase().includes('restaurant') ? 'restaurant' : 'store',
+      location: input.query.toLowerCase().includes('near me') || input.query.toLowerCase().includes('terdekat') ? '' : 'unknown location',
+      useCurrentUserLocation: input.query.toLowerCase().includes('near me') || input.query.toLowerCase().includes('terdekat')
+    };
+  }
 }
 
 const prompt = ai.definePrompt({
