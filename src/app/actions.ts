@@ -18,6 +18,8 @@ export async function handleUserQuery(prevState: any, formData: FormData) {
       lng: formData.get('lng'),
     });
 
+    console.log(validatedFields)
+
     if (!validatedFields.success) {
       return { places: null, error: 'Invalid query.' };
     }
