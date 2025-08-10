@@ -60,10 +60,29 @@ export function ChatMessage({
               'rounded-xl p-3 px-4 shadow-md',
               isUser
                 ? 'bg-primary text-primary-foreground rounded-br-none'
+                : message.isError && message.isRateLimit
+                ? 'bg-orange-50 border border-orange-200 text-orange-800 rounded-bl-none dark:bg-orange-950 dark:border-orange-800 dark:text-orange-200'
+                : message.isError
+                ? 'bg-red-50 border border-red-200 text-red-800 rounded-bl-none dark:bg-red-950 dark:border-red-800 dark:text-red-200'
                 : 'bg-card text-card-foreground rounded-bl-none'
             )}
           >
+            {message.isRateLimit && (
+              <div className="flex items-center gap-2 mb-2">
+                <div className="flex items-center justify-center w-5 h-5 rounded-full bg-orange-200 dark:bg-orange-800">
+                  <span className="text-xs">⏱️</span>
+                </div>
+                <span className="text-sm font-medium">Trafik Tinggi</span>
+              </div>
+            )}
             <p className="text-base">{message.content as string}</p>
+            {message.isRateLimit && (
+              <div className="mt-2 pt-2 border-t border-orange-200 dark:border-orange-800">
+                <p className="text-sm opacity-80">
+                  💡 Tips: Coba lagi setelah beberapa detik, atau gunakan pencarian sederhana terlebih dahulu.
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>

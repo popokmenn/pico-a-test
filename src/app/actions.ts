@@ -252,6 +252,21 @@ export async function handleUserQuery(prevState: any, formData: FormData) {
     };
   } catch (error) {
     console.error('Error handling user query:', error);
+    
+    // Check if this is a rate limit error and provide a helpful message
+    if (error instanceof Error && (
+      error.message.includes('429') || 
+      error.message.includes('Too Many Requests') ||
+      error.message.includes('quota') ||
+      error.message.includes('rate limit')
+    )) {
+      return { 
+        places: null, 
+        error: 'Maaf, kami sedang mengalami trafik yang tinggi. Silakan coba lagi dalam beberapa saat. 🙏',
+        isRateLimit: true
+      };
+    }
+    
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
     return { places: null, error: errorMessage };
   }

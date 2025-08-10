@@ -8,15 +8,10 @@ import { ChatMessage } from './chat-message';
 import { ScrollToBottomButton } from './scroll-to-bottom-button';
 import { useToast } from '@/hooks/use-toast';
 import { LocationDisplay } from './location-display';
+import { generateInitialMessage } from '@/ai/flows/generate-initial-message';
 
-const initialMessages: Message[] = [
-  {
-    id: '0',
-    role: 'assistant',
-    content: "Hello! I am UniversalFinder. What are you looking for today? For example, 'cafes in Paris' or 'museums near me'. I can use your location for nearby searches.",
-    createdAt: new Date(),
-  },
-];
+// We'll generate this dynamically now
+const initialMessages: Message[] = [];
 
 export function ChatInterface() {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
@@ -32,7 +27,55 @@ export function ChatInterface() {
     loading: boolean;
   } | null>(null);
   const [isLocationRefreshing, setIsLocationRefreshing] = useState(false);
+  const [isInitialMessageLoaded, setIsInitialMessageLoaded] = useState(false);
 
+  // Generate initial message on component mount
+  useEffect(() => {
+    if (!isInitialMessageLoaded) {
+      generateInitialMessage()
+        .then((result) => {
+          const initialMessage: Message = {
+            id: '0',
+            role: 'assistant',
+            content: result.message,
+            createdAt: new Date(),
+          };
+          setMessages([initialMessage]);
+          setIsInitialMessageLoaded(true);
+        })
+        .catch((error) => {
+          console.error('Error generating initial message:', error);
+          
+          // Check if this is a rate limit error
+          if (error instanceof Error && (
+            error.message.includes('429') || 
+            error.message.includes('Too Many Requests') ||
+            error.message.includes('quota') ||
+            error.message.includes('rate limit')
+          )) {
+            const rateLimitMessage: Message = {
+              id: '0',
+              role: 'assistant',
+              content: "Maaf, kami sedang mengalami trafik yang tinggi. Meskipun begitu, saya tetap siap membantu Anda mencari tempat-tempat menarik! 🔍",
+              createdAt: new Date(),
+              isError: true,
+              isRateLimit: true,
+            };
+            setMessages([rateLimitMessage]);
+          } else {
+            // Fallback to a simple message if AI generation fails
+            const fallbackMessage: Message = {
+              id: '0',
+              role: 'assistant',
+              content: "Halo! Saya siap membantu Anda mencari tempat-tempat menarik. Mau cari restoran, kafe, atau tempat lainnya? Ceritakan saja apa yang Anda butuhkan! 🔍",
+              createdAt: new Date(),
+            };
+            setMessages([fallbackMessage]);
+          }
+          setIsInitialMessageLoaded(true);
+        });
+    }
+  }, [isInitialMessageLoaded]);
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -125,11 +168,34 @@ export function ChatInterface() {
       setMessages(prev => prev.filter(m => m.id !== 'loading'));
 
       if (state.error) {
-        toast({
-          variant: "destructive",
-          title: "An error occurred",
-          description: state.error,
-        });
+        // For rate limit errors, show both a chat message and a toast
+        if (state.isRateLimit) {
+          setMessages(prev => [
+            ...prev,
+            {
+              id: String(Date.now()),
+              role: 'assistant',
+              content: state.error,
+              createdAt: new Date(),
+              isError: true,
+              isRateLimit: true,
+            },
+          ]);
+          scrollToBottom();
+          
+          toast({
+            variant: "destructive",
+            title: "Trafik tinggi",
+            description: "Silakan coba lagi dalam beberapa saat",
+          });
+        } else {
+          // For other errors, just show toast as before
+          toast({
+            variant: "destructive",
+            title: "An error occurred",
+            description: state.error,
+          });
+        }
       } else if (state.requestLocation) {
         // Add location bubble message
         setMessages(prev => [

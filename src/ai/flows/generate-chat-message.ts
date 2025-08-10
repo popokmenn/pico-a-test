@@ -29,7 +29,19 @@ export async function generateChatMessage(input: GenerateChatMessageInput): Prom
     return result;
   } catch (error) {
     console.error('Error in generateChatMessage:', error);
-    // Fallback to simple message
+    
+    // Check if this is a rate limit error
+    if (error instanceof Error && (
+      error.message.includes('429') || 
+      error.message.includes('Too Many Requests') ||
+      error.message.includes('quota') ||
+      error.message.includes('rate limit')
+    )) {
+      // Propagate rate limit errors
+      throw error;
+    }
+    
+    // For other errors, fallback to simple message
     const locationText = input.useCurrentUserLocation ? "di sekitar lokasi Anda" : `di area ${input.locationName}`;
     return {
       message: `Saya menemukan ${input.resultCount} ${input.placeType} ${locationText}. Berikut rekomendasinya:`

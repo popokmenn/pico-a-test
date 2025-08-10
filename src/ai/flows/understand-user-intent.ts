@@ -27,7 +27,19 @@ export async function understandUserIntent(input: UnderstandUserIntentInput): Pr
     return result;
   } catch (error) {
     console.error('Error in understandUserIntent:', error);
-    // Fallback to basic parsing if AI fails
+    
+    // Check if this is a rate limit error
+    if (error instanceof Error && (
+      error.message.includes('429') || 
+      error.message.includes('Too Many Requests') ||
+      error.message.includes('quota') ||
+      error.message.includes('rate limit')
+    )) {
+      // Propagate rate limit errors
+      throw error;
+    }
+    
+    // For other errors, fallback to basic parsing if AI fails
     return {
       placeType: input.query.toLowerCase().includes('restaurant') ? 'restaurant' : 'store',
       location: input.query.toLowerCase().includes('near me') || input.query.toLowerCase().includes('terdekat') ? '' : 'unknown location',

@@ -30,7 +30,19 @@ export async function handleOutOfContext(input: HandleOutOfContextInput): Promis
     return result;
   } catch (error) {
     console.error('Error in handleOutOfContext:', error);
-    // Fallback response - check if it might be a greeting
+    
+    // Check if this is a rate limit error
+    if (error instanceof Error && (
+      error.message.includes('429') || 
+      error.message.includes('Too Many Requests') ||
+      error.message.includes('quota') ||
+      error.message.includes('rate limit')
+    )) {
+      // Propagate rate limit errors
+      throw error;
+    }
+    
+    // For other errors, fallback response - check if it might be a greeting
     const isGreeting = input.query.toLowerCase().match(/\b(halo|hello|hi|hey|selamat|hai)\b/);
     
     return {

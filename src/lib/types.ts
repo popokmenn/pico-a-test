@@ -17,4 +17,7 @@ export type Message = {
   content: string | Place[];
   createdAt: Date;
   location?: boolean;
+  isError?: boolean;
+  isRateLimit?: boolean;
+  loading?: boolean;
 };
