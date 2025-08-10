@@ -1,3 +1,5 @@
+'use client';
+
 import { APIProvider } from '@vis.gl/react-google-maps';
 import { ChatInterface } from '@/components/chat/chat-interface';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
