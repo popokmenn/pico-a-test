@@ -6,31 +6,49 @@ import { z } from 'zod';
 
 const FormSchema = z.object({
   query: z.string().min(1, 'Query cannot be empty.'),
+  lat: z.string().optional(),
+  lng: z.string().optional(),
 });
 
 export async function handleUserQuery(prevState: any, formData: FormData) {
   try {
     const validatedFields = FormSchema.safeParse({
       query: formData.get('query'),
+      lat: formData.get('lat'),
+      lng: formData.get('lng'),
     });
 
     if (!validatedFields.success) {
       return { places: null, error: 'Invalid query.' };
     }
 
-    const { query } = validatedFields.data;
+    const { query, lat, lng } = validatedFields.data;
 
     const intent = await understandUserIntent({ query });
-    const searchQuery = `${intent.placeType} in ${intent.location}`;
+
+    if (intent.useCurrentUserLocation && (!lat || !lng)) {
+      return {
+        requestLocation: true,
+        placeType: intent.placeType
+      };
+    }
     
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
       throw new Error('Google Maps API key is not configured.');
     }
+    
+    let url: string;
 
-    const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(
-      searchQuery
-    )}&key=${apiKey}`;
+    if (intent.useCurrentUserLocation && lat && lng) {
+        url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat}%2C${lng}&rankby=distance&type=${encodeURIComponent(intent.placeType)}&key=${apiKey}`;
+    } else {
+        const searchQuery = `${intent.placeType} in ${intent.location}`;
+        url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(
+          searchQuery
+        )}&key=${apiKey}`;
+    }
+
 
     const response = await fetch(url);
 
@@ -48,13 +66,14 @@ export async function handleUserQuery(prevState: any, formData: FormData) {
     }
     
     if (data.status === 'ZERO_RESULTS' || !data.results || data.results.length === 0) {
-      return { text: `Sorry, I couldn't find any ${intent.placeType} in ${intent.location}. Try another search?` };
+      const locationForMessage = intent.useCurrentUserLocation ? "your area" : intent.location;
+      return { text: `Sorry, I couldn't find any ${intent.placeType} in ${locationForMessage}. Try another search?` };
     }
 
     const places: Place[] = data.results.map((p: any) => ({
       id: p.place_id,
       name: p.name,
-      address: p.formatted_address,
+      address: p.vicinity || p.formatted_address,
       rating: p.rating,
       isOpen: p.opening_hours?.open_now,
       location: p.geometry.location,

@@ -71,7 +71,7 @@ export function PlaceCard({ place }: PlaceCardProps) {
         <Button asChild size="sm" variant="outline" className="flex-1">
           <a href={openInMapsUrl} target="_blank" rel="noopener noreferrer">
             <MapPin />
-            Open in Maps
+            View on Map
           </a>
         </Button>
       </CardFooter>

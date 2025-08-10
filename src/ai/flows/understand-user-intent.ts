@@ -14,7 +14,8 @@ export type UnderstandUserIntentInput = z.infer<typeof UnderstandUserIntentInput
 
 const UnderstandUserIntentOutputSchema = z.object({
   placeType: z.string().describe('The type of place the user is looking for, e.g., restaurant, cafe, park.'),
-  location: z.string().describe('The location the user is interested in, e.g., New York City, Central Park.'),
+  location: z.string().describe("The location the user is interested in. This can be a city, a specific address, or a landmark. If the user asks for places 'near me' or 'terdekat', this should be an empty string."),
+  useCurrentUserLocation: z.boolean().describe("Set to true if the user's query implies they want to use their current location (e.g., 'near me', 'terdekat')."),
 });
 export type UnderstandUserIntentOutput = z.infer<typeof UnderstandUserIntentOutputSchema>;
 
@@ -28,14 +29,15 @@ const prompt = ai.definePrompt({
   output: {schema: UnderstandUserIntentOutputSchema},
   prompt: `You are a helpful assistant that understands the user's intent and extracts the type of place they are looking for and the location they are interested in.
 
+  The user can ask for places in a specific location, or near their current location.
+  - If the user provides a specific location (e.g., "cafes in Paris"), extract the place type and the location. 'useCurrentUserLocation' should be false.
+  - If the user uses terms like 'near me', 'nearby', or 'terdekat' (Indonesian for nearby), extract the place type, leave the location empty, and set 'useCurrentUserLocation' to true.
+  - Translate the user's query to English if it's in another language to identify the place type. For example, 'isi bensin' in Indonesian means 'gas station'.
+
   Here's the user's query:
   {{query}}
-
-  Identify the place type and location from the query and return them in the following format:
-  {
-    "placeType": "<place_type>",
-    "location": "<location>"
-  }`,
+  
+  `,
 });
 
 const understandUserIntentFlow = ai.defineFlow(
