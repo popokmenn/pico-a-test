@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useFormState } from 'react-dom';
+import { useEffect, useRef, useState, useActionState } from 'react';
 import type { Message } from '@/lib/types';
 import { handleUserQuery } from '@/app/actions';
 import { ChatInput } from './chat-input';
@@ -19,7 +18,7 @@ const initialMessages: Message[] = [
 
 export function ChatInterface() {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
-  const [state, formAction] = useFormState(handleUserQuery, null);
+  const [state, formAction] = useActionState(handleUserQuery, null);
   const formRef = useRef<HTMLFormElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -91,7 +90,7 @@ export function ChatInterface() {
         ]);
       }
     }
-  }, [state, toast, lastUserQuery]);
+  }, [state, toast, lastUserQuery, formAction]);
 
   const onFormSubmit = (formData: FormData) => {
     const query = formData.get('query') as string;
